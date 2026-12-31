@@ -1,0 +1,14 @@
+# Local solver installations, input decks and generated data
+/dependencies/
+/results/
+*.asv
+*.m~
+*.mat
+*.out
+*.outb
+*.sum
+*.log
+*.exe
+*.dll
+.DS_Store
+Thumbs.db

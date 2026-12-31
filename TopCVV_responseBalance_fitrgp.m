@@ -1,5 +1,6 @@
 function [Xs_new,index_record,details] = TopCVV_responseBalance_fitrgp( ...
     Xs,Ys,x_cand,x_m,x_v,gpOpts)
+%TOPCVV_RESPONSEBALANCE_FITRGP Select the next input for train_surrogates.
 % Rank only nonempty cells by LOO errors and MC coverage.
 % Adjust response entropy weights by their coverage-weighted RMS LOO errors.
 % The coverage weight and the original within-cell CVV weights are retained.

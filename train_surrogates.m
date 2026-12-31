@@ -1,12 +1,12 @@
-function resultFile = train_dlc62a()
-%TRAIN_DLC62A Train three TOPSIS-CVV surrogates, resuming if possible.
+function resultFile = train_surrogates()
+%TRAIN_SURROGATES Train three TOPSIS-CVV surrogates, resuming if possible.
 % Return the full path to the final MAT file. The independent validation
 % set is optional and never enters candidate ranking or selection.
 % Nonempty-cell TOPSIS preserves the dynamic coverage weight and scales
 % response priorities by their coverage-weighted RMS LOO errors.
 % The N1000 set is used for reporting; CVV keeps its original weights.
 
-[cfg,X_m,X_cov] = dlc62a_config();
+[cfg,X_m,X_cov] = openfast_config();
 oldRng = rng;
 restoreRng = onCleanup(@() rng(oldRng));
 if exist('fitrgp','file') ~= 2
@@ -59,11 +59,11 @@ end
 myInput = uq_createInput(InputOpts);
 
 validationCaseTag = sprintf( ...
-    'DLC62a_steady_var%d_resp%d_MSLMoment',nVar,N_response);
+    'steady_var%d_resp%d_MSLMoment',nVar,N_response);
 physicsTag = sprintf('Az%03d_WaveTMax%d_CurrDir%d', ...
     cfg.RotorAzimuthDeg,cfg.WaveTMax,cfg.CurrentDirectionDeg);
 caseTag = sprintf('%s_%s',validationCaseTag,physicsTag);
-modelRoot = fullfile(cfg.outputDir,['DLC62a_models_' physicsTag]);
+modelRoot = fullfile(cfg.outputDir,['models_' physicsTag]);
 if ~isfolder(modelRoot), mkdir(modelRoot); end
 
 sampleTag = sprintf( ...
@@ -88,11 +88,11 @@ progressFile = fullfile(outDir,'Agp_progress.mat');
 resultFile = fullfile(outDir,'Agp_result.mat');
 
 validationFile = fullfile(cfg.outputDir, ...
-    ['DLC62a_validation_' physicsTag],'N1000', ...
+    ['validation_' physicsTag],'N1000', ...
     sprintf('ver_%s_N1000.mat',validationCaseTag));
 
 fprintf('\nCurrent sampling configuration:\n');
-fprintf('  Design load case      : DLC 6.2a / parked steady-EWM\n');
+fprintf('  Design load case      : Parked rotor with steady wind\n');
 fprintf('  Operation state       : %s (parked-locked implementation)\n',cfg.OperationState);
 fprintf('  Mean U / Hs / Tp      : %.6g m/s / %.6g m / %.6g s\n',X_m(1:3));
 fprintf('  Mean current          : %.6g m/s\n',X_m(4));
@@ -112,7 +112,7 @@ fprintf('  Progress file         : %s\n',progressFile);
 fprintf('  Result file           : %s\n\n',resultFile);
 
 physicsSignature=makePhysicsSignature(cfg,X_m,X_cov);
-fprintf('DLC62a physics: Az=%g deg; TMax=%g s; WaveTMax=%g s; currentDir=%g deg.\n', ...
+fprintf('Simulation settings: Az=%g deg; TMax=%g s; WaveTMax=%g s; currentDir=%g deg.\n', ...
     cfg.RotorAzimuthDeg,cfg.TMax,cfg.WaveTMax,cfg.CurrentDirectionDeg);
 
 [x_ini,y_ini] = obtainCommonInitialDesign( ...
@@ -126,7 +126,7 @@ if exist(progressFile,'file')
     if ~isfield(S,'physicsSignature') || ...
             ~isequaln(S.physicsSignature,physicsSignature) || ...
             ~isfield(S,'cfg') || ~isequaln(S.cfg,cfg)
-        error('DLC62a:CheckpointPhysicsMismatch', ...
+        error('OpenFASTCVV:CheckpointPhysicsMismatch', ...
             'Checkpoint is from different physical settings: %s',progressFile);
     end
     if ~isfield(S,'modelBackend') || ~strcmp(S.modelBackend,modelBackend) || ...
@@ -196,7 +196,7 @@ else
         'responseNames','responseUnits','SS_ini','maxn', ...
         'caseTag','sampleTag','cfg','modelBackend','gpOpts','physicsSignature','-v7.3');
     [saveOK,saveMsg]=movefile([progressFile '.tmp.mat'],progressFile,'f');
-    if ~saveOK, error('DLC62a:CheckpointWriteFailed','%s',saveMsg); end
+    if ~saveOK, error('OpenFASTCVV:CheckpointWriteFailed','%s',saveMsg); end
 end
 
 while nn < maxn
@@ -219,13 +219,13 @@ while nn < maxn
     end
 
     if ~isequaln(makePhysicsSignature(cfg,X_m,X_cov),physicsSignature)
-        error('DLC62a:SourcesChanged', ...
+        error('OpenFASTCVV:SourcesChanged', ...
             'Source OpenFAST inputs changed since this run started.');
     end
     y_new = evaluateOpenFASTPoint( ...
         x_new,cfg,sprintf('adaptive point %d/%d',nextIter,maxn));
     if ~isequaln(makePhysicsSignature(cfg,X_m,X_cov),physicsSignature)
-        error('DLC62a:SourcesChanged', ...
+        error('OpenFASTCVV:SourcesChanged', ...
             'Source OpenFAST inputs changed during a high-fidelity evaluation.');
     end
 
@@ -255,7 +255,7 @@ while nn < maxn
         'responseNames','responseUnits','SS_ini','maxn', ...
         'caseTag','sampleTag','cfg','modelBackend','gpOpts','physicsSignature','-v7.3');
     [saveOK,saveMsg]=movefile([progressFile '.tmp.mat'],progressFile,'f');
-    if ~saveOK, error('DLC62a:CheckpointWriteFailed','%s',saveMsg); end
+    if ~saveOK, error('OpenFASTCVV:CheckpointWriteFailed','%s',saveMsg); end
 end
 
 % Rebuild missing RMSE/R2 histories after the N1000 reference finishes.
@@ -272,7 +272,7 @@ if hasValidation && nn>0 && ...
             'responseNames','responseUnits','SS_ini','maxn', ...
             'caseTag','sampleTag','cfg','modelBackend','gpOpts','physicsSignature','-v7.3');
         [saveOK,saveMsg]=movefile([progressFile '.tmp.mat'],progressFile,'f');
-        if ~saveOK, error('DLC62a:CheckpointWriteFailed','%s',saveMsg); end
+        if ~saveOK, error('OpenFASTCVV:CheckpointWriteFailed','%s',saveMsg); end
     end
 end
 
@@ -361,14 +361,14 @@ function [x_ini,y_ini] = obtainCommonInitialDesign( ...
     xReference = uq_getSample(myInput,SS_ini,'LHS');
     lockDir = [commonInitFile '.lock'];
     if ~usejava('jvm')
-        error('DLC62a:JavaRequired', ...
+        error('OpenFASTCVV:JavaRequired', ...
             'Shared-initial lock needs MATLAB JVM. Run from desktop MATLAB.');
     end
     lockObject = javaObject('java.io.File',lockDir);
     lockTimer = tic;
     while ~logical(lockObject.mkdir())
         if toc(lockTimer)>43200
-            error('DLC62a:InitLockTimeout', ...
+            error('OpenFASTCVV:InitLockTimeout', ...
                 ['The common-initial lock is still present after 12 hours: %s\n', ...
                  'Check that no other MATLAB job owns it before removing it.'],lockDir);
         end
@@ -389,7 +389,7 @@ function [x_ini,y_ini] = obtainCommonInitialDesign( ...
                 ~isequal(size(S.x_ini),[SS_ini,nVar]) || ...
                 ~isequal(size(S.y_ini),[SS_ini,nResponse]) || ...
                 max(abs(S.x_ini(:)-xReference(:)))>=1e-10
-            error('DLC62a:CommonInitialMismatch', ...
+            error('OpenFASTCVV:CommonInitialMismatch', ...
                 'Common initial file has incompatible physics or samples: %s',commonInitFile);
         end
         x_ini=S.x_ini;
@@ -403,22 +403,22 @@ function [x_ini,y_ini] = obtainCommonInitialDesign( ...
         end
         if ~isequaln(makePhysicsSignature(cfg,physicsSignature.X_m, ...
                 physicsSignature.X_cov),physicsSignature)
-            error('DLC62a:SourcesChanged','Base inputs changed during initial sampling.');
+            error('OpenFASTCVV:SourcesChanged','Base inputs changed during initial sampling.');
         end
         y_ini(ii,:)=evaluateOpenFASTPoint( ...
             x_ini(ii,:),cfg,sprintf('common initial point %d/%d',ii,SS_ini));
         if ~isequaln(makePhysicsSignature(cfg,physicsSignature.X_m, ...
                 physicsSignature.X_cov),physicsSignature)
-            error('DLC62a:SourcesChanged','Base inputs changed during initial simulation.');
+            error('OpenFASTCVV:SourcesChanged','Base inputs changed during initial simulation.');
         end
         if ~all(isfinite(y_ini(ii,:)))
-            error('DLC62a:BadInitialOutput','Nonfinite response at initial point %d.',ii);
+            error('OpenFASTCVV:BadInitialOutput','Nonfinite response at initial point %d.',ii);
         end
         tempFile=[commonInitFile '.tmp.mat'];
         save(tempFile,'x_ini','y_ini','physicsSignature','-v7.3');
         [ok,msg]=movefile(tempFile,commonInitFile,'f');
         if ~ok
-            error('DLC62a:InitSaveFailed','%s',msg);
+            error('OpenFASTCVV:InitSaveFailed','%s',msg);
         end
         fprintf('Shared initial point %d/%d complete.\n',ii,SS_ini);
     end
@@ -429,7 +429,7 @@ function releaseCommonInitLock(lockDir)
     if isfolder(lockDir)
         [ok,msg]=rmdir(lockDir);
         if ~ok
-            warning('DLC62a:LockRelease','Failed to remove %s: %s',lockDir,msg);
+            warning('OpenFASTCVV:LockRelease','Failed to remove %s: %s',lockDir,msg);
         end
     end
 end
@@ -442,7 +442,7 @@ function [hasValidation,x_ver,y_ver] = loadValidationSet( ...
     x_ver=[];
     y_ver=[];
     if ~isfile(validationFile)
-        warning('DLC62a:ValidationPending', ...
+        warning('OpenFASTCVV:ValidationPending', ...
             ['The Az60 N1000 reference is not yet complete: %s\n', ...
              'Training may run; NRMSE/R2 will be NaN until the reference is done.'], ...
              validationFile);
@@ -451,7 +451,7 @@ function [hasValidation,x_ver,y_ver] = loadValidationSet( ...
     S=load(validationFile,'x_ver','y_ver','physicsSignature');
     if ~isfield(S,'physicsSignature') || ...
             ~isequaln(S.physicsSignature,physicsSignature)
-        error('DLC62a:ValidationPhysicsMismatch', ...
+        error('OpenFASTCVV:ValidationPhysicsMismatch', ...
             ['The independent N1000 validation set was generated with ', ...
              'different OpenFAST source/settings. Do not mix datasets: %s'], ...
              validationFile);
@@ -461,7 +461,7 @@ function [hasValidation,x_ver,y_ver] = loadValidationSet( ...
             size(S.x_ver,1)~=size(S.y_ver,1) || ...
             any(~isfinite(S.x_ver(:))) || ...
             any(~isfinite(S.y_ver(:,1:nResponse)),'all')
-        error('DLC62a:IncompleteValidation', ...
+        error('OpenFASTCVV:IncompleteValidation', ...
             'Incomplete/invalid final N1000 validation set: %s',validationFile);
     end
     x_ver=S.x_ver;

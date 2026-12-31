@@ -1,5 +1,6 @@
 function [yMean,yVariance,yStd] = predictFitrgpNoiseless(Xnew,model)
 %PREDICTFITRGPNOISELESS Predict a wrapped fitrgp model in original units.
+%   Use the model returned by fitFitrgpNoiseless in train_surrogates.
 %   yMean = predictFitrgpNoiseless(Xnew,model)
 %   [yMean,yVariance,yStd] = predictFitrgpNoiseless(Xnew,model)
 %

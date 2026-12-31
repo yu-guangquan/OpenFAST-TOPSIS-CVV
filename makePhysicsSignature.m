@@ -2,19 +2,19 @@ function signature=makePhysicsSignature(cfg,X_m,X_cov)
 baseCaseDir=fileparts(cfg.baseFASTfile);
 sourceAeroFile=resolveOFPath(baseCaseDir,getOFToken(cfg.baseFASTfile,'AeroFile'));
 if ~isfile(sourceAeroFile)
-    error('DLC62a:MissingAeroDyn','Missing source AeroDyn: %s',sourceAeroFile);
+    error('OpenFASTCVV:MissingAeroDyn','Missing source AeroDyn: %s',sourceAeroFile);
 end
 wakeVal=str2double(getOFToken(sourceAeroFile,'Wake_Mod'));
 uaVal=str2double(getOFToken(sourceAeroFile,'UA_Mod'));
 twrVal=getOFToken(sourceAeroFile,'TwrAero');
 if wakeVal~=0 || uaVal~=0 || ~strcmpi(twrVal,'True')
-    error('DLC62a:ParkedAeroDynMismatch', ...
+    error('OpenFASTCVV:ParkedAeroDynMismatch', ...
         ['AeroDyn must match N1000 parked configuration: ', ...
          'Wake_Mod=0, UA_Mod=0, TwrAero=True. Found %g, %g, %s in %s'], ...
         wakeVal,uaVal,twrVal,sourceAeroFile);
 end
 if ~strcmpi(getOFToken(sourceAeroFile,'AoA34'),'False')
-    error('DLC62a:AoA34','Use AoA34=False for the parked AeroDyn template.');
+    error('OpenFASTCVV:AoA34','Use AoA34=False for the parked AeroDyn template.');
 end
     % Source files' sizes/dates + all meaningful fixed physical settings.
     base=cfg.baseFASTfile;
@@ -62,7 +62,7 @@ function token = getOFToken(fileName,labelName)
         end
         return;
     end
-    error('DLC62a:MissingOFParameter', ...
+    error('OpenFASTCVV:MissingOFParameter', ...
         'Parameter %s was not found in:\n%s',labelName,fileName);
 end
 
@@ -70,7 +70,7 @@ function filePath = resolveOFPath(parentDir,fileToken)
 % Keep absolute Windows/UNC/POSIX paths; resolve other tokens at parentDir.
     fileToken = char(fileToken);
     if isempty(fileToken)
-        error('DLC62a:EmptyFileReference','Empty OpenFAST file reference.');
+        error('OpenFASTCVV:EmptyFileReference','Empty OpenFAST file reference.');
     end
     isAbsolute = ~isempty(regexp(fileToken, ...
         '^(?:[A-Za-z]:[\\/]|[\\/]{2}|/)','once'));

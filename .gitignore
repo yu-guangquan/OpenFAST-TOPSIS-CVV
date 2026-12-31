@@ -1,4 +1,4 @@
-# Local solver installations, input decks and generated data
+# Default directories used by openfast_config.m for local dependencies and results
 /dependencies/
 /results/
 *.asv

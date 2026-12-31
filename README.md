@@ -1,4 +1,4 @@
-# OpenFAST and TOPSIS-CVV for the DLC 6.2a parked case
+# OpenFAST and TOPSIS-CVV for adaptive Kriging
 
 This repository contains the MATLAB implementation of multi-response adaptive Kriging for the NREL 5 MW offshore wind turbine on an OC3 monopile. It covers the **DLC 6.2a-based parked, locked-rotor scenario**. The model uses a steady wind profile and irregular waves. It does not generate a turbulent extreme wind field or implement a full IEC certification analysis.
 
@@ -36,7 +36,7 @@ deps = fullfile(pwd,'dependencies');
 caseName = '5MW_OC3Mnpl_DLL_WTurb_WavesIrr';
 setenv('OPENFAST_EXE',fullfile(deps,'OpenFAST.exe'))
 setenv('OPENFAST_TOOLBOX',fullfile(deps,'matlab-toolbox'))
-setenv('DLC62A_FST',fullfile(deps,'r-test','glue-codes','openfast', ...
+setenv('OPENFAST_FST',fullfile(deps,'r-test','glue-codes','openfast', ...
     caseName,[caseName '.fst']))
 ```
 
@@ -72,14 +72,14 @@ y = run_nominal()
 For the full workflow, run the independent validation set and the training sequence. These commands launch **1,110 OpenFAST evaluations** on a fresh run, in addition to the optional nominal case. Each simulation spans 660 s of physical time.
 
 ```matlab
-validationFile = validate_dlc62a();       % serial, or validate_dlc62a(true)
+validationFile = generate_validation();       % serial, or generate_validation(true)
 assert(~isempty(validationFile),'Resume validation before scoring.')
-modelFile = train_dlc62a();
+modelFile = train_surrogates();
 [scores,pred] = validation_scores(modelFile,validationFile);
 disp(scores)
 ```
 
-Training can run before validation. In this case, run `train_dlc62a` again after validation finishes to fill the metric history from the saved training sets. Validation observations never enter the acquisition criterion.
+Training can run before validation. In this case, run `train_surrogates` again after validation finishes to fill the metric history from the saved training sets. Validation observations never enter the acquisition criterion.
 
 - **Training** starts with 10 Latin hypercube points (seed 1001), then adds 100 points from a pool of 100,000 Monte Carlo candidates (seed 2001). The three independent Gaussian processes use a constant trend, an ARD exponential kernel and a fixed numerical standard deviation of `1e-5` in standardized response units.
 - **Validation** uses 1,000 separate Latin hypercube points (seed 0). The parallel option starts four local workers if no pool is active. The serial path uses the same sample design.

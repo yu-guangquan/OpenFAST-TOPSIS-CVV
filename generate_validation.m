@@ -1,10 +1,10 @@
-function resultFile = validate_dlc62a(useParallel)
-%VALIDATE_DLC62A Generate 1,000 independent validation cases and checkpoint each chunk.
+function resultFile = generate_validation(useParallel)
+%GENERATE_VALIDATION Generate 1,000 independent validation cases and checkpoint each chunk.
 % Pass true for four local workers, or omit the argument to run serially.
 % An incomplete run returns an empty path. Run again to retry pending points.
 if nargin < 1, useParallel = false; end
 validateattributes(useParallel,{'logical'},{'scalar'});
-[cfg,X_m,X_cov] = dlc62a_config();
+[cfg,X_m,X_cov] = openfast_config();
 oldRng = rng;
 restoreRng = onCleanup(@() rng(oldRng));
 if exist('uqlab','file') ~= 2
@@ -23,16 +23,16 @@ maxChunksPerRun = Inf;     % For a smoke test, set to 1, then change back to Inf
 X_v   = abs(X_m).*X_cov;
 nVar  = numel(X_m);
 
-DLCName = 'DLC6.2a';
+DLCName = 'Parked-locked (steady wind)';
 OperationState = 'Parked-locked (steady wind simplification)';
 RotorState = 'Parked-locked';
 responseNames = {'BladeTowerClearance','TowerTopDisp','MSLSectionMoment'};
 responseUnits = {'m','m','kN-m'};
 % Output is tagged: avoids accidentally accepting old physics checkpoint/results.
-caseTag = sprintf('DLC62a_steady_var%d_resp%d_MSLMoment',nVar,N_response);
+caseTag = sprintf('steady_var%d_resp%d_MSLMoment',nVar,N_response);
 physicsTag = sprintf('Az%03d_WaveTMax%d_CurrDir%d', ...
     cfg.RotorAzimuthDeg,cfg.WaveTMax,cfg.CurrentDirectionDeg);
-outDir = fullfile(cfg.outputDir,['DLC62a_validation_' physicsTag],sprintf('N%d',SS_ver));
+outDir = fullfile(cfg.outputDir,['validation_' physicsTag],sprintf('N%d',SS_ver));
 if ~exist(outDir,'dir'), mkdir(outDir); end
 progressFile = fullfile(outDir,sprintf('ver_%s_N%d_progress.mat',caseTag,SS_ver));
 resultFile = fullfile(outDir,sprintf('ver_%s_N%d.mat',caseTag,SS_ver));
@@ -42,7 +42,7 @@ resultFile = fullfile(outDir,sprintf('ver_%s_N%d.mat',caseTag,SS_ver));
 % BEFORE parallel workers run; the master checks stamps each new chunk.
 physicsSignature = makePhysicsSignature(cfg,X_m,X_cov);
 
-fprintf('\n===== DLC 6.2a validation / N=%d =====\n',SS_ver);
+fprintf('\n===== Independent validation / N=%d =====\n',SS_ver);
 fprintf('4 env + 3 structural inputs, independent Gaussian; LHS sample design.\n');
 fprintf('WindType=1; Azimuth=%g; yaw=%g; wave TMax=%g; Time=[%g,%g]s\n', ...
     cfg.RotorAzimuthDeg,cfg.YawMisalignmentDeg,cfg.WaveTMax, ...
@@ -221,5 +221,5 @@ function saveCheckpoint(progressFile,checkpoint)
     tempFile=[progressFile,'.tmp.mat'];
     save(tempFile,'-struct','checkpoint','-v7.3');
     [ok,msg]=movefile(tempFile,progressFile,'f');
-    if ~ok, error('DLC62a:CheckpointWriteFailed','%s',msg); end
+    if ~ok, error('OpenFASTCVV:CheckpointWriteFailed','%s',msg); end
 end

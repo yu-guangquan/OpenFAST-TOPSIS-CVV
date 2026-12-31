@@ -1,6 +1,7 @@
 function smoke_test()
 %SMOKE_TEST Exercise one TOPSIS-CVV step on synthetic data.
 % Requires MATLAB and Statistics and Machine Learning Toolbox only.
+% The test runs independently of openfast_config and train_surrogates.
 % These artificial responses do not represent turbine simulations.
 
 oldRng = rng;

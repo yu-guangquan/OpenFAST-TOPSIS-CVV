@@ -23,7 +23,7 @@ function y = evaluateOpenFASTPoint(x, cfg, sampleLabel)
     newCaseDir = tempname(parentDir);
     [ok,msg,msgID] = mkdir(newCaseDir);
     if ~ok || ~isempty(msgID)
-        error('DLC62a:Workspace','Cannot create a fresh case folder: %s',msg);
+        error('OpenFASTCVV:Workspace','Cannot create a fresh case folder: %s',msg);
     end
     [ok,msg] = copyfile(baseCaseDir,newCaseDir);
     if ~ok
@@ -64,14 +64,14 @@ function y = evaluateOpenFASTPoint(x, cfg, sampleLabel)
     setOFValue(seaFile,'CurrDIV',0);
     setOFValue(seaFile,'CurrSSDir',cfg.CurrentDirectionDeg);
 
-    % ----- DLC 6.2a parked/locked operating state -----
+    % ----- Parked and locked operating state -----
     % Match the validation program exactly:
     %   yaw misalignment = 90 deg, rotor speed = 0 rpm,
     %   GenDOF/DrTrDOF/YawDOF disabled, all blades feathered to 90 deg,
     %   pitch/torque/active-yaw control disabled.
-    edFile = localizeOFModuleFile(FASTfile,'EDFile','ElastoDyn_DLC62a.dat', ...
+    edFile = localizeOFModuleFile(FASTfile,'EDFile','ElastoDyn_local.dat', ...
         {'BldFile(1)','BldFile(2)','BldFile(3)','TwrFile','FurlFile'});
-    servoFile = localizeOFModuleFile(FASTfile,'ServoFile','ServoDyn_DLC62a.dat', ...
+    servoFile = localizeOFModuleFile(FASTfile,'ServoFile','ServoDyn_local.dat', ...
         {'DLL_FileName','DLL_InFile','BStCfiles','NStCfiles', ...
          'TStCfiles','SStCfiles'});
 
@@ -98,7 +98,7 @@ function y = evaluateOpenFASTPoint(x, cfg, sampleLabel)
     % Prevent manual yaw action during the simulation.
     tMax = str2double(getOFToken(FASTfile,'TMax'));
     if ~isfinite(tMax) || tMax <= 0
-        error('DLC62a:InvalidTMax','Invalid TMax in %s.',FASTfile);
+        error('OpenFASTCVV:InvalidTMax','Invalid TMax in %s.',FASTfile);
     end
     setOFValue(servoFile,'TYawManS',max(9999,tMax+100));
 
@@ -161,7 +161,7 @@ function y = evaluateOpenFASTPoint(x, cfg, sampleLabel)
 
     y = [clearanceMin,towerTopDispMax,MSLMomentMax];
     if any(~isfinite(y))
-        error('DLC62a:Output','Nonfinite OpenFAST output in %s',newCaseDir);
+        error('OpenFASTCVV:Output','Nonfinite OpenFAST output in %s',newCaseDir);
     end
 
     fprintf(['%s completed: clearance = %.6g m; tower-top displacement = ', ...
@@ -230,16 +230,16 @@ function [ChannelsSteady,timeSteady] = keepSteadyChannels( ...
     Channels,ChanName,TStartSteady,TEndSteady)
     idxTime=find(strcmpi(ChanName,'Time'),1);
     if isempty(idxTime)
-        error('DLC62a:MissingTime','Time output channel is missing.');
+        error('OpenFASTCVV:MissingTime','Time output channel is missing.');
     end
     timeAll=Channels(:,idxTime);
     if max(timeAll)<TEndSteady-1e-6
-        error('DLC62a:ShortOutput', ...
+        error('OpenFASTCVV:ShortOutput', ...
             'Output ends at %.4f s, expected %.4f s.',max(timeAll),TEndSteady);
     end
     keep=timeAll>=TStartSteady-1e-8 & timeAll<=TEndSteady+1e-8;
     if nnz(keep)<100
-        error('DLC62a:TooFewTimeSteps', ...
+        error('OpenFASTCVV:TooFewTimeSteps', ...
             'Only %d output steps in [%.1f,%.1f] s.', ...
             nnz(keep),TStartSteady,TEndSteady);
     end
@@ -255,18 +255,18 @@ function localFile = localizeOFModuleFile(FASTfile,moduleLabel,localName,pathLab
     sourceToken = getOFToken(FASTfile,moduleLabel);
     sourceFile = resolveOFPath(caseDir,sourceToken);
     if ~isfile(sourceFile)
-        error('DLC62a:MissingModuleFile', ...
+        error('OpenFASTCVV:MissingModuleFile', ...
             'Referenced %s file does not exist:\n%s',moduleLabel,sourceFile);
     end
 
     localFile = fullfile(caseDir,localName);
     if strcmpi(strrep(sourceFile,'\','/'),strrep(localFile,'\','/'))
-        error('DLC62a:ModuleCopyConflict', ...
+        error('OpenFASTCVV:ModuleCopyConflict', ...
             'Choose a different local module filename: %s',localName);
     end
     [ok,msg] = copyfile(sourceFile,localFile);
     if ~ok
-        error('DLC62a:ModuleCopyFailed','Cannot copy %s: %s',moduleLabel,msg);
+        error('OpenFASTCVV:ModuleCopyFailed','Cannot copy %s: %s',moduleLabel,msg);
     end
 
     sourceDir = fileparts(sourceFile);
@@ -298,7 +298,7 @@ function localFile = localizeOFModuleFile(FASTfile,moduleLabel,localName,pathLab
     end
     fid = fopen(localFile,'w');
     if fid < 0
-        error('DLC62a:ModuleWriteFailed','Cannot write %s.',localFile);
+        error('OpenFASTCVV:ModuleWriteFailed','Cannot write %s.',localFile);
     end
     cleaner = onCleanup(@() fclose(fid));
     fprintf(fid,'%s\n',lines);
@@ -322,7 +322,7 @@ function token = getOFToken(fileName,labelName)
         end
         return;
     end
-    error('DLC62a:MissingOFParameter', ...
+    error('OpenFASTCVV:MissingOFParameter', ...
         'Parameter %s was not found in:\n%s',labelName,fileName);
 end
 
@@ -330,7 +330,7 @@ function filePath = resolveOFPath(parentDir,fileToken)
 % Keep absolute Windows/UNC/POSIX paths; resolve other tokens at parentDir.
     fileToken = char(fileToken);
     if isempty(fileToken)
-        error('DLC62a:EmptyFileReference','Empty OpenFAST file reference.');
+        error('OpenFASTCVV:EmptyFileReference','Empty OpenFAST file reference.');
     end
     isAbsolute = ~isempty(regexp(fileToken, ...
         '^(?:[A-Za-z]:[\\/]|[\\/]{2}|/)','once'));

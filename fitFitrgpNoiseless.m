@@ -10,6 +10,7 @@ function model = fitFitrgpNoiseless(X,y,gpOpts)
 % All LOO folds use this same function and refit kernel parameters.
 %
 % Defaults: ARD Gaussian kernel, constant trend, exact fit/prediction.
+% train_surrogates sets KernelFunction to ardexponential for the study.
 % Optional LengthScaleStarts=[0.3 1 3] enables deterministic multistart MLE.
 % It also multiplies the work in every LOO fold; the default is one start.
 
